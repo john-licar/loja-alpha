@@ -1,0 +1,20 @@
+.git
+node_modules
+.next
+**/*.tsbuildinfo
+
+# Segredos e dados nunca entram na imagem
+.env
+.env.*
+**/*.db
+**/*.db-*
+**/*.zip
+**/*.xlsx
+dados
+uploads
+
+# Não fazem parte da loja
+.claude
+.impeccable
+apresentacao
+*.md

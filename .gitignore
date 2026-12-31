@@ -1,0 +1,25 @@
+node_modules
+.next
+*.tsbuildinfo
+next-env.d.ts
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Dados da loja: banco, fotos, planilhas e backups
+*.db
+*.db-*
+*.zip
+*.xlsx
+dados/
+uploads/*
+!uploads/.gitkeep
+
+# Ferramentas locais
+.claude/
+.impeccable/questions/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/config.local.json

@@ -1,0 +1,18 @@
+services:
+  loja:
+    build:
+      context: .
+      args:
+        SITE_URL: ${SITE_URL:-http://localhost:3000}
+    image: alphastore
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: file:/app/data/loja.db
+    ports:
+      # Só a própria máquina acessa; o domínio chega por um túnel ou proxy com HTTPS.
+      - "127.0.0.1:${PORTA:-3000}:3000"
+    volumes:
+      # O banco e as fotos ficam fora da imagem. Faça backup da pasta "dados".
+      - ./dados/banco:/app/data
+      - ./dados/uploads:/app/uploads
