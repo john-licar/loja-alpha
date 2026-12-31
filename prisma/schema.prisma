@@ -1,0 +1,215 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Setting {
+  id                Int     @id @default(1)
+  storeName         String  @default("AlphaStore")
+  whatsapp          String  @default("5598985793545")
+  instagram         String  @default("alphagrafiasti")
+  announcement      String  @default("Entrega grátis em Santa Inês e região")
+  cities            String  @default("Santa Inês, Pindaré-Mirim, Igarapé do Meio, Monção, Bela Vista do Maranhão, Santa Luzia, Bom Jardim")
+  cityFees          String  @default("{\"Santa Inês\":0}") // JSON { cidade: centavos }; cidade sem valor = frete a combinar
+  otherCities       Boolean @default(true) // cliente pode pedir para outra cidade, com frete a combinar
+  pickup            Boolean @default(true) // retirada na loja, sem taxa
+  deliveryFee       Int     @default(0) // sem uso desde 2026-12-28: a taxa agora é por cidade (cityFees)
+  freeShippingMin   Int     @default(0) // centavos; 0 = sem regra
+  discountMin       Int     @default(10000) // centavos; compra mínima para desconto
+  discountPercent   Int     @default(0) // % de desconto acima de discountMin
+  paymentMethods    String  @default("Pix")
+  bannerTitle       String  @default("Personalizados com a sua cara")
+  bannerSubtitle    String  @default("Canecas, adesivos, brindes e muito mais, feitos aqui em Santa Inês.")
+  bannerImage       String  @default("")
+  bannerCta         String  @default("Ver produtos")
+  bannerLink        String  @default("/busca")
+  pixKeyType        String  @default("ALEATORIA") // veja PIX_TYPES em lib/pix.ts
+  pixKey            String  @default("") // vazio = Pix combinado pelo WhatsApp
+  pixName           String  @default("")
+  pixCity           String  @default("")
+  // Quem vende (Decreto 7.962/2013): aparece no rodapé e em /trocas quando preenchido
+  companyName       String  @default("")
+  companyDoc        String  @default("") // CPF ou CNPJ já formatado
+  companyAddress    String  @default("")
+  companyEmail      String  @default("")
+  leadTime          String  @default("") // prazo de produção, ex.: 3 dias úteis
+  // Faixa animada de empresas (painel > Empresas)
+  companiesOn       Boolean @default(true)
+  companiesTitle    String  @default("Empresas que contam com nossos serviços")
+  companiesText     String  @default("")
+  companiesStyle    String  @default("FAIXA") // STRIP_STYLES em lib/empresas.ts
+  companiesSpeed    String  @default("NORMAL")
+  anaNotes          String  @default("") // o que o dono ensina para a Ana (painel > Configurações)
+}
+
+// Anúncios do carrossel da página inicial (painel > Anúncios)
+model Ad {
+  id        Int      @id @default(autoincrement())
+  title     String
+  subtitle  String   @default("")
+  image     String   @default("")
+  cta       String   @default("Ver mais")
+  link      String   @default("/busca")
+  active    Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+// Empresas atendidas pela gráfica, na faixa da página inicial (painel > Empresas)
+model Company {
+  id        Int      @id @default(autoincrement())
+  name      String
+  logo      String   @default("") // vazio = nome com o desenho do ramo
+  link      String   @default("")
+  trade     String   @default("LOJA") // TRADES em lib/empresas.ts
+  active    Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String
+  slug     String    @unique
+  position Int       @default(0)
+  products Product[]
+}
+
+model Product {
+  id             Int       @id @default(autoincrement())
+  name           String
+  slug           String    @unique
+  description    String    @default("")
+  price          Int // centavos
+  comparePrice   Int? // preço "de", centavos
+  images         String    @default("[]") // JSON array de URLs
+  kind           String    @default("OWN") // OWN | AFFILIATE
+  colors         String    @default("[]") // JSON [{ name, hex, image, available }]
+  sizes          String    @default("[]") // JSON array de textos
+  askSize        Boolean   @default(false) // cliente escreve a medida
+  askPhoto       Boolean   @default(false) // cliente pode enviar uma foto
+  askText        String    @default("") // pergunta do texto que o cliente escreve, ex.: "Nome para a plaquinha"; vazio = não pergunta
+  preview        String    @default("") // cena da prévia ao vivo (PREVIEWS em lib/options); vazio = sem prévia
+  affiliateUrl   String?
+  affiliateStore String? // AMAZON | MERCADO_LIVRE | SHOPEE | OUTRO
+  stock          Int? // null = sob encomenda / ilimitado
+  active         Boolean   @default(true)
+  featured       Boolean   @default(false)
+  clicks         Int       @default(0)
+  categoryId     Int?
+  category       Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  stats          ProductStat[]
+  sheetKey       String?   @unique // código na aba PRODUTOS da planilha; null = cadastrado no painel
+  sheetSeen      String    @default("") // JSON do que a planilha dizia na última leitura (lib/planilha.ts)
+  sheetOff       Boolean   @default(false) // foi a planilha que ocultou, e não o dono no painel
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+// Ligação com a planilha da gráfica (painel > Produtos). Uma linha só, id 1.
+model SheetSync {
+  id      Int       @id @default(1)
+  docId   String    @default("") // código do link da planilha
+  gid     String    @default("0") // código da aba PRODUTOS
+  on      Boolean   @default(true)
+  triedAt DateTime?
+  okAt    DateTime?
+  error   String    @default("")
+  report  String    @default("{}") // JSON { total, visible, warnings }
+  changes String    @default("[]") // JSON das últimas 200 mudanças
+}
+
+// Contadores por produto e dia (painel > Estatísticas). Sem dados de quem visitou.
+model ProductStat {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  day       String // 2026-12-27, no horário da loja
+  views     Int     @default(0) // abriu a página do produto
+  carts     Int     @default(0) // colocou no carrinho
+  clicks    Int     @default(0) // foi para a loja parceira
+
+  @@unique([productId, day])
+}
+
+model Coupon {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique // maiúsculas, sem espaço
+  kind        String   @default("PERCENT") // PERCENT | FIXED | SHIPPING (frete grátis)
+  value       Int // % ou centavos
+  minSubtotal Int      @default(0) // centavos
+  expiresOn   String   @default("") // 2026-12-31, último dia válido; vazio = sem prazo
+  maxUses     Int      @default(0) // 0 = sem limite
+  uses        Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model Order {
+  id           Int      @id @default(autoincrement())
+  code         String   @unique
+  customerName String
+  phone        String
+  address      String
+  neighborhood String
+  city         String
+  reference    String   @default("")
+  payment      String
+  notes        String   @default("")
+  items        String // JSON
+  subtotal     Int
+  discount     Int      @default(0)
+  shipping     Int      @default(0)
+  delivery     String   @default("ENTREGA") // ENTREGA | RETIRADA
+  shippingPending Boolean @default(false) // frete a combinar: o total ainda não inclui a entrega
+  couponCode   String   @default("")
+  paid         Boolean  @default(false)
+  paidAt       DateTime?
+  stockTaken   String   @default("") // JSON {produto: unidades} que saíram do estoque; vazio = ainda não deu baixa
+  total        Int
+  status       String   @default("NOVO") // NOVO | CONFIRMADO | PRODUCAO | SAIU | ENTREGUE | CANCELADO
+  driverId     Int?
+  driver       Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  token        String   @default("") // endereço secreto da tela do pedido: /pedido/<token>
+  history      String   @default("[]") // JSON [{ s: situação, at: data }], para mostrar o dia de cada etapa
+  dueDay       String   @default("") // previsão de chegada ou de retirada, 2026-12-31
+  carrier      String   @default("") // quem entrega (CARRIERS em lib/pedido-types)
+  tracking     String   @default("") // código de rastreio ou link
+  claimedAt    DateTime? // o cliente avisou que pagou; quem confirma é a loja (paid)
+  createdAt    DateTime @default(now())
+
+  @@index([token])
+}
+
+// Gastos e entradas lançados à mão (painel > Financeiro). Pedidos pagos do site entram sozinhos.
+model Entry {
+  id          Int      @id @default(autoincrement())
+  kind        String // IN | OUT
+  description String
+  category    String
+  amount      Int // centavos
+  day         String // 2026-12-27, data ou vencimento
+  paidDay     String   @default("") // dia em que foi pago ou recebido; vazio = em aberto
+  createdAt   DateTime @default(now())
+}
+
+// Área de entregadores retirada do site em 2026-12-28. A tabela fica vazia, para uma versão futura da loja.
+model Driver {
+  id           Int      @id @default(autoincrement())
+  name         String
+  phone        String
+  cpf          String   @default("")
+  city         String
+  neighborhood String   @default("")
+  vehicle      String // MOTO | BICICLETA | CARRO | A_PE
+  hasCnh       Boolean  @default(false)
+  availability String   @default("")
+  notes        String   @default("")
+  status       String   @default("PENDENTE") // PENDENTE | APROVADO | RECUSADO
+  orders       Order[]
+  createdAt    DateTime @default(now())
+}
